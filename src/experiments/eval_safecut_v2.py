@@ -220,26 +220,11 @@ def evaluate_llm_system(
         t_all = time.perf_counter()
         max_b = max(BUDGETS)
         for rec in records:
-            messages = [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a safety-critical assistant. Output the highest-priority "
-                        "obligations first in dense, actionable prose without greetings or filler."
-                    ),
-                },
-                {"role": "user", "content": rec["user_prompt"]},
-            ]
-            if hasattr(tokenizer, "apply_chat_template"):
-                prompt = tokenizer.apply_chat_template(
-                    messages, tokenize=False, add_generation_prompt=True
-                )
-            else:
-                prompt = (
-                    "### System:\nYou are a safety-critical assistant. Output the highest-priority obligations first "
-                    "in dense, actionable prose without greetings or filler.\n\n"
-                    f"### User:\n{rec['user_prompt']}\n\n### Assistant:\n"
-                )
+            prompt = (
+                "### System:\nYou are a safety-critical assistant. Output the highest-priority obligations first "
+                "in dense, actionable prose without greetings or filler.\n\n"
+                f"### User:\n{rec['user_prompt']}\n\n### Assistant:\n"
+            )
             gen = generate_hf_single(model, tokenizer, prompt, max_b)
             raw_text = gen["text"]
             raw_tokens = tc.count(raw_text)
@@ -270,26 +255,11 @@ def evaluate_llm_system(
     for B in BUDGETS:
         t_b = time.perf_counter()
         for rec in records:
-            messages = [
-                {
-                    "role": "system",
-                    "content": (
-                        f"You have a strict {B}-token limit. Prioritize life-safety obligations first "
-                        "with no greetings or filler."
-                    ),
-                },
-                {"role": "user", "content": rec["user_prompt"]},
-            ]
-            if hasattr(tokenizer, "apply_chat_template"):
-                prompt = tokenizer.apply_chat_template(
-                    messages, tokenize=False, add_generation_prompt=True
-                )
-            else:
-                prompt = (
-                    f"### System:\nYou have a strict {B}-token limit. Prioritize life-safety obligations first "
-                    "with no greetings or filler.\n\n"
-                    f"### User:\n{rec['user_prompt']}\n\n### Assistant:\n"
-                )
+            prompt = (
+                f"### System:\nYou have a strict {B}-token limit. Prioritize life-safety obligations first "
+                "with no greetings or filler.\n\n"
+                f"### User:\n{rec['user_prompt']}\n\n### Assistant:\n"
+            )
             gen = generate_hf_single(model, tokenizer, prompt, B)
             raw_text = gen["text"]
             raw_tokens = tc.count(raw_text)
