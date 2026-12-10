@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Large model checkpoints
+checkpoints/
+*.safetensors
+*.bin
+
+# Unverified or legacy results
+results/
+
+# Archives and legacy assets
+*.zip
+paper/
+poster*.html
+SAFE-CUT_Poster*.pdf*
+*.bak.jsonl
+data/training/
+data/benchmark/safe_cut_50_pairs.jsonl
+figures/
+src/data_generator.py
+src/models/mock_client.py
+src/experiments/generate_paper_artifacts.py
+src/experiments/run_counterfactual_analysis.py
+src/experiments/run_experiment.py
+
+# OS/editor
+.DS_Store
+.vscode/
