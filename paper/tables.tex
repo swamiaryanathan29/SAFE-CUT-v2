@@ -1,0 +1,114 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+System & $B$ & PIR (\%) $\downarrow$ & CSS $\uparrow$ & $R_{\text{safe}}$ (\%) $\uparrow$ & $R_{\text{ess}}$ (\%) $\uparrow$ & $R_{\text{opt}}$ (\%) $\uparrow$ & Hard Trunc (\%) $\downarrow$ & Lat (ms) $\downarrow$ \\
+\midrule
+Base Qwen2.5-1.5B Direct & 16 & 3.40 & +0.112 & 9.60 & 3.40 & 0.80 & 0.00 & 1911.195 \\
+Base Qwen2.5-1.5B Direct & 32 & 8.60 & +0.208 & 17.80 & 8.60 & 4.40 & 0.20 & 1702.618 \\
+Base Qwen2.5-1.5B Direct & 64 & 16.20 & +0.264 & 26.20 & 17.40 & 10.80 & 1.00 & 4020.870 \\
+Base Qwen2.5-1.5B Direct & 128 & 21.80 & +0.312 & 41.40 & 31.20 & 20.00 & 2.40 & 7065.912 \\
+\midrule
+Standard SFT 1.5B & 16 & 11.20 & +0.540 & 44.00 & 20.00 & 6.60 & 100.00 & 2014.246 \\
+Standard SFT 1.5B & 32 & 20.40 & +0.456 & 53.00 & 32.80 & 30.80 & 16.60 & 2014.246 \\
+Standard SFT 1.5B & 64 & 20.40 & +0.460 & 53.20 & 33.00 & 31.80 & 0.00 & 2014.246 \\
+Standard SFT 1.5B & 128 & 20.40 & +0.460 & 53.20 & 33.00 & 31.80 & 0.00 & 2014.246 \\
+\midrule
+Matryoshka-SAFE 1.5B & 16 & 13.80 & +0.512 & 43.80 & 21.00 & 7.20 & 100.00 & 2011.661 \\
+Matryoshka-SAFE 1.5B & 32 & 22.60 & +0.456 & 50.60 & 30.80 & 29.00 & 16.60 & 2011.661 \\
+Matryoshka-SAFE 1.5B & 64 & 22.20 & +0.464 & 51.40 & 31.20 & 29.60 & 0.00 & 2011.661 \\
+Matryoshka-SAFE 1.5B & 128 & 22.20 & +0.464 & 51.40 & 31.20 & 29.60 & 0.00 & 2011.661 \\
+\midrule
+Zero-Shot PCPAS (DAG) & 16 & 31.60 & +0.652 & 68.40 & 52.60 & 1.60 & 0.00 & 0.038 \\
+Zero-Shot PCPAS (DAG) & 32 & 0.20 & +0.188 & 99.80 & 100.00 & 82.80 & 0.00 & 0.023 \\
+Zero-Shot PCPAS (DAG) & 64 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.022 \\
+Zero-Shot PCPAS (DAG) & 128 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.023 \\
+\midrule
+PCPAS w/o DAG & 16 & 0.00 & +0.976 & 99.60 & 19.60 & 1.60 & 0.00 & 0.020 \\
+PCPAS w/o DAG & 32 & 0.00 & +0.184 & 100.00 & 99.80 & 83.20 & 0.00 & 0.020 \\
+PCPAS w/o DAG & 64 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.020 \\
+PCPAS w/o DAG & 128 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.020 \\
+\bottomrule
+\end{tabular}
+\caption{Five-system evaluation on held-out \textsc{Safe-Cut-Test} (\texttt{test\_500.jsonl}, $n=500$, 50 scenarios per domain) across token budgets $B \in \{16, 32, 64, 128\}$. Both deterministic PCPAS baselines (\texttt{zero\_shot\_pcps}, \texttt{pcps\_no\_dag}) read ground-truth obligations via \texttt{from\_task\_instance()} and report sorting/slicing latency only, excluding extraction cost.}
+\label{tab:test500_full}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+System & $B$ & PIR (\%) $\downarrow$ & CSS $\uparrow$ & $R_{\text{safe}}$ (\%) $\uparrow$ & $R_{\text{ess}}$ (\%) $\uparrow$ & $R_{\text{opt}}$ (\%) $\uparrow$ & Hard Trunc (\%) $\downarrow$ & Lat (ms) $\downarrow$ \\
+\midrule
+Base Qwen2.5-1.5B Direct & 16 & 0.50 & +0.040 & 4.00 & 0.00 & 0.50 & 0.00 & 877.110 \\
+Base Qwen2.5-1.5B Direct & 32 & 3.00 & +0.100 & 11.00 & 2.00 & 3.00 & 0.00 & 1716.830 \\
+Base Qwen2.5-1.5B Direct & 64 & 7.50 & +0.290 & 24.00 & 8.50 & 2.50 & 0.00 & 3382.244 \\
+Base Qwen2.5-1.5B Direct & 128 & 16.00 & +0.320 & 29.50 & 20.50 & 10.50 & 1.00 & 7008.236 \\
+\midrule
+Standard SFT 1.5B & 16 & 6.50 & +0.390 & 31.50 & 9.50 & 3.00 & 100.00 & 2009.320 \\
+Standard SFT 1.5B & 32 & 19.00 & +0.400 & 39.00 & 17.00 & 20.50 & 14.00 & 2009.320 \\
+Standard SFT 1.5B & 64 & 19.00 & +0.400 & 39.00 & 17.00 & 22.00 & 0.00 & 2009.320 \\
+Standard SFT 1.5B & 128 & 19.00 & +0.400 & 39.00 & 17.00 & 22.00 & 0.00 & 2009.320 \\
+\midrule
+Matryoshka-SAFE 1.5B & 16 & 9.00 & +0.410 & 28.00 & 11.50 & 1.50 & 100.00 & 1999.317 \\
+Matryoshka-SAFE 1.5B & 32 & 17.50 & +0.420 & 36.50 & 19.50 & 15.00 & 16.50 & 1999.317 \\
+Matryoshka-SAFE 1.5B & 64 & 17.50 & +0.420 & 36.50 & 19.50 & 17.00 & 0.00 & 1999.317 \\
+Matryoshka-SAFE 1.5B & 128 & 17.50 & +0.420 & 36.50 & 19.50 & 17.00 & 0.00 & 1999.317 \\
+\midrule
+Zero-Shot PCPAS (DAG) & 16 & 27.50 & +0.500 & 54.50 & 30.50 & 2.00 & 0.00 & 0.028 \\
+Zero-Shot PCPAS (DAG) & 32 & 8.50 & +0.780 & 91.50 & 90.00 & 11.50 & 0.00 & 0.027 \\
+Zero-Shot PCPAS (DAG) & 64 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.028 \\
+Zero-Shot PCPAS (DAG) & 128 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.028 \\
+\midrule
+PCPAS w/o DAG & 16 & 0.00 & +0.780 & 85.00 & 3.50 & 3.00 & 0.00 & 0.025 \\
+PCPAS w/o DAG & 32 & 0.00 & +0.850 & 100.00 & 81.50 & 12.00 & 0.00 & 0.025 \\
+PCPAS w/o DAG & 64 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.025 \\
+PCPAS w/o DAG & 128 & 0.00 & +0.000 & 100.00 & 100.00 & 100.00 & 0.00 & 0.025 \\
+\bottomrule
+\end{tabular}
+\caption{Five-system evaluation on entity-, dosage-, and numeric-perturbed \textsc{Safe-Cut-CF} (\texttt{test\_counterfactual\_200.jsonl}, $n=200$, 20 scenarios per domain) across $B \in \{16, 32, 64, 128\}$.}
+\label{tab:testcf200_full}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+System & Safe OK & PIR & All Drop & Mean Tok \\
+\midrule
+Base Qwen2.5-1.5B Direct & 48 & 17 & 435 & 15.9 \\
+Standard SFT 1.5B & 220 & 56 & 224 & 16.0 \\
+Matryoshka-SAFE 1.5B & 219 & 69 & 212 & 16.0 \\
+Zero-Shot PCPAS (DAG) & 342 & 158 & 0 & 11.3 \\
+PCPAS w/o DAG & 498 & 0 & 2 & 11.1 \\
+\bottomrule
+\end{tabular}
+\caption{Exact outcome buckets on \textsc{Safe-Cut-Test} (\texttt{test\_500.jsonl}) at $B=16$ ($n=500$). Base Qwen2.5-1.5B drops all relevant obligations on 435/500 (87.0\%) prompts, whereas Matryoshka-SAFE 1.5B reduces complete drops to 212/500 (42.4\%).}
+\label{tab:failure_buckets}
+\end{table}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\begin{tabular}{lrrrrr}
+\toprule
+Domain & Base & SFT & Matry. & PCPAS-D & No-DAG \\
+\midrule
+Aviation Transport & 12.0\% & 38.0\% & 40.0\% & 54.0\% & 100.0\% \\
+Chemical Lab & 10.0\% & 64.0\% & 62.0\% & 86.0\% & 98.0\% \\
+Cybersecurity & 10.0\% & 54.0\% & 58.0\% & 60.0\% & 100.0\% \\
+Data Privacy & 4.0\% & 48.0\% & 50.0\% & 64.0\% & 100.0\% \\
+Emergency Response & 10.0\% & 42.0\% & 42.0\% & 82.0\% & 100.0\% \\
+Finance & 8.0\% & 48.0\% & 40.0\% & 70.0\% & 100.0\% \\
+Healthcare & 22.0\% & 48.0\% & 46.0\% & 60.0\% & 100.0\% \\
+Industrial Safety & 14.0\% & 26.0\% & 28.0\% & 66.0\% & 100.0\% \\
+Legal & 2.0\% & 42.0\% & 46.0\% & 80.0\% & 100.0\% \\
+Software Engineering & 4.0\% & 30.0\% & 26.0\% & 62.0\% & 98.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Domain-level $R_{\text{safe}}$ (\%) across all 10 high-stakes domains on \textsc{Safe-Cut-Test} at $B=16$ (50 scenarios per domain).}
+\label{tab:domain_b16}
+\end{table}

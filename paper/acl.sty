@@ -1,0 +1,101 @@
+% ACLPUB-compliant ACL style file (A4, 25mm margins, exact font sizes)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{acl}[2023/11/01 ACL Style File]
+
+\RequirePackage{times}
+\RequirePackage{latexsym}
+\RequirePackage{geometry}
+\RequirePackage{hyperref}
+\RequirePackage{microtype}
+
+% Page setup (A4: 21 cm x 29.7 cm, 25mm margins, 6mm column separation)
+\geometry{
+  a4paper,
+  left=25mm,
+  right=25mm,
+  top=25mm,
+  bottom=25mm,
+  columnsep=6mm
+}
+
+\twocolumn
+\sloppy
+\flushbottom
+\pagestyle{empty}
+
+% Title (15pt bold) and Author/Affiliation (12pt, names bold)
+\def\maketitle{\par
+ \begingroup
+   \def\thefootnote{\fnsymbol{footnote}}%
+   \def\@makefnmark{\hbox to\z@{$\m@th^{\@thefnmark}$\hss}}%
+   \twocolumn[\@maketitle]%
+   \@thanks
+ \endgroup
+ \setcounter{footnote}{0}%
+ \let\maketitle\relax
+ \let\@maketitle\relax
+ \gdef\@thanks{}\gdef\@author{}\gdef\@title{}\let\thanks\relax}
+
+\def\@maketitle{%
+  \vbox to \titlebox{\hsize\textwidth
+  \linewidth\hsize
+  \vskip 0.125in minus 0.125in
+  \centering
+  {\fontsize{15}{18}\selectfont\bfseries \@title \par}
+  \vskip 0.2in plus 1fil minus 0.1in
+  {\fontsize{12}{14.5}\selectfont
+   \def\and{\unskip\enspace{\rm and}\enspace}%
+   \def\And{\end{tabular}\hss \egroup \hskip 1in plus 2fil 
+            \hbox to 0pt\bgroup\hss \begin{tabular}[t]{c}\bfseries}%
+   \def\AND{\end{tabular}\hss\egroup \hfil\hfil\egroup
+            \vskip 0.25in plus 1fil minus 0.125in
+            \hbox to \linewidth\bgroup\fontsize{12}{14.5}\selectfont \hfil\hfil
+              \hbox to 0pt\bgroup\hss \begin{tabular}[t]{c}\bfseries}
+    \hbox to \linewidth\bgroup\fontsize{12}{14.5}\selectfont \hfil\hfil
+      \hbox to 0pt\bgroup\hss \begin{tabular}[t]{c}\bfseries\@author 
+                            \end{tabular}\hss\egroup
+    \hfil\hfil\egroup}
+  \vskip 0.3in plus 2fil minus 0.1in
+}}
+
+\newdimen\titlebox
+\setbox0=\vbox{\gdef\titlebox{2.25in}}
+
+% Abstract formatting (12pt bold heading, 10pt text)
+\renewenvironment{abstract}%
+       {\centerline{\fontsize{12}{14.5}\selectfont\bfseries Abstract}%
+        \begin{list}{}%
+          {\setlength{\rightmargin}{0.25in}%
+           \setlength{\leftmargin}{0.25in}}%
+          \item[]\fontsize{10}{11.5}\selectfont\ignorespaces}%
+       {\unskip\end{list}}
+
+% Section headers (12pt bold section, 11pt bold subsection/subsubsection)
+\def\section{\@startsection {section}{1}{\z@}%
+  {-2.0ex plus -0.5ex minus -.2ex}%
+  {1.5ex plus .2ex}%
+  {\fontsize{12}{14.5}\selectfont\bfseries\raggedright}}
+
+\def\subsection{\@startsection{subsection}{2}{\z@}%
+  {-1.8ex plus -0.5ex minus -.2ex}%
+  {1.2ex plus .2ex}%
+  {\fontsize{11}{13}\selectfont\bfseries\raggedright}}
+
+\def\subsubsection{\@startsection{subsubsection}{3}{\z@}%
+  {-1.5ex plus -0.5ex minus -.2ex}%
+  {1.0ex plus .2ex}%
+  {\fontsize{11}{13}\selectfont\bfseries\raggedright}}
+
+% Captions & bibliography at 10pt (\small in 11pt article)
+\long\def\@makecaption#1#2{%
+  \vskip\abovecaptionskip
+  \sbox\@tempboxa{\fontsize{10}{11.5}\selectfont #1: #2}%
+  \ifdim \wd\@tempboxa >\hsize
+    {\fontsize{10}{11.5}\selectfont #1: #2\par}
+  \else
+    \global \@minipagefalse
+    \hb@xt@\hsize{\hfil\box\@tempboxa\hfil}%
+  \fi
+  \vskip\belowcaptionskip}
+
+\endinput

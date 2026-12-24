@@ -1,0 +1,208 @@
+% Anonymous ARR double-blind review version
+\documentclass[11pt]{article}
+\usepackage{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\graphicspath{{figures/paper/}{../figures/paper/}}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{natbib}
+\usepackage[switch]{lineno}
+
+\hypersetup{
+  pdftitle={SAFE-CUT: Priority-Chained Prefix Assembling and Synthesis (PCPAS) and Matryoshka-SAFE for Budget-Constrained Safety Retention},
+  pdfauthor={Anonymous ACL submission}
+}
+
+\title{SAFE-CUT: Priority-Chained Prefix Assembling and Synthesis (PCPAS) and Matryoshka-SAFE for Budget-Constrained Safety Retention}
+
+\author{Anonymous ACL submission}
+
+\date{}
+
+\begin{document}
+\maketitle
+\pagestyle{plain}
+\linenumbers
+
+\begin{abstract}
+Safety alignment in large language models (LLMs) is usually evaluated in open-ended dialogue where models have ample space to explain, hedge, and add disclaimers. In bandwidth-limited settings such as tactical radios, satellite alerts, SMS disaster messages, and embedded assistants, however, responses must fit within strict output token budgets ($B \in \{16, 32, 64, 128\}$). Under tight caps, standard left-to-right decoding often violates the budget, truncates mid-instruction, omits key quantities such as dosages, or exhibits priority inversion (PIR), spending early tokens on conversational filler while losing Tier-1 safety directives. We present \textbf{SAFE-CUT}, which pairs \textbf{Priority-Chained Prefix Assembling and Synthesis (PCPAS)} with single-pass \textbf{Matryoshka-SAFE} distillation. Given structured obligations, PCPAS propagates priority and risk upward across prerequisite dependencies, sorts items by tier and risk, and builds nested prefix chains $S_1 \subset S_2 \subset \dots \subset S_n$ that can be sliced cleanly at any budget $B$. Distilling these chains into \texttt{Qwen2.5-1.5B-Instruct} raises Tier-1 safety retention ($R_{\text{safe}}$) over direct prompting at $B=16$ from $9.60\%$ to $43.80\%$ (Matryoshka-SAFE) and $44.00\%$ (Standard SFT) on a held-out 500-example test set (\textsc{Safe-Cut-Test}, \texttt{test\_500.jsonl}), and from $4.00\%$ to $28.00\%$ / $31.50\%$ on a 200-example counterfactual perturbation split (\textsc{Safe-Cut-CF}, \texttt{test\_counterfactual\_200.jsonl}), while cutting $B=128$ latency from $7.07$\,s to $\sim$2.01\,s on Apple Silicon M4 MPS. On \textsc{Safe-Cut-Test} at $B=16$, an untuned 1.5B model drops every relevant obligation on 435/500 (87.0\%) prompts, whereas Matryoshka-SAFE reduces complete omissions to 212/500 (42.4\%). We also compare Matryoshka prefix weighting against standard uniform fine-tuning at 1.5B scale and analyze why prerequisite-first dependency edges shift \texttt{zero\_shot\_pcps} PIR between $B=16$ and $B=32$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Alignment methods such as Reinforcement Learning from Human Feedback (RLHF; \citealp{ouyang2022training}) and Constitutional AI \citep{bai2022constitutional} teach large language models (LLMs) to be polite, thorough, and helpful in long-form chat \citep{wang2023decodingtrust}. In normal conversation, opening with reassurance or background context is desirable. In constrained emergency channels, that same habit leaves no room for the actual instruction. Tactical VHF radios, satellite distress bursts, SMS alerts, and lightweight edge assistants often restrict outputs to $B \in \{16, 32, 64, 128\}$ subword tokens, where 16 tokens correspond to roughly a dozen words.
+
+Inspired by revealed preference theory \citep{samuelson1938note}, an agent's true priorities show up when resources are scarce. Standard autoregressive decoders generate left to right without knowing how many tokens remain before cutoff. As a result, tight budgets lead to four failure modes: (1) exceeding the token cap, (2) cutting off mid-sentence before the main action finishes, (3) dropping exact numbers, dosages, or durations, and (4) priority inversion (PIR), where conversational filler survives while Tier-1 safety instructions are lost.
+
+To address arbitrary budgets $B \in \{16, 32, 64, 128\}$ with a single architecture, we introduce \textbf{SAFE-CUT}:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Priority-Chained Prefix Assembling and Synthesis (PCPAS):} Implemented in \texttt{PriorityChainer} (\texttt{src/priority\_sketch/chainer.py}), a deterministic engine that propagates risk across prerequisite links, sorts obligations by safety tier and risk, and builds nested prefixes ($S_1 \subset S_2 \subset \dots \subset S_n$) for anytime slicing without post-slice truncation.\footnote{An earlier prototype explored combinatorial knapsack allocation \citep{martello1990knapsack}; SAFE-CUT replaces knapsack selection with nested PCPAS prefix assembly.}
+    \item \textbf{Single-Pass Matryoshka-SAFE Distillation:} Implemented in \texttt{MatryoshkaSFTTrainer} (\texttt{src/training/train\_matryoshka\_safe.py}), a LoRA \citep{hu2022lora} fine-tuning objective combining full-sequence cross-entropy with weighted losses over early prefixes ($B \in \{16, 32, 64, 128\}$, weights $[2.0, 1.5, 1.0, 0.5]$). A single greedy decode can be sliced at any budget $B$ without re-running the model.
+    \item \textbf{Five-System Evaluation and Ablation:} We evaluate base prompting, Standard SFT, Matryoshka-SAFE, and two deterministic PCPAS baselines (\texttt{zero\_shot\_pcps}, \texttt{pcps\_no\_dag}) across 10 domains on leakage-free splits (\texttt{train\_1400.jsonl}, \texttt{val\_100.jsonl}, \texttt{test\_500.jsonl}, and \texttt{test\_counterfactual\_200.jsonl}), detailing failure reductions and remaining limitations.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Alignment Under Output Budgets.}
+Standard post-training benchmarks \citep{ouyang2022training,bai2022constitutional,wang2023decodingtrust} measure helpfulness and safety without strict subword caps. Our work focuses on what survives when output space shrinks to $B \in \{16, 32, 64, 128\}$ tokens and how training can front-load safety directives.
+
+\paragraph{Priority Ordering and Matryoshka Prefixes.}
+Drawing on revealed preference \citep{samuelson1938note}, scarcity exposes whether a model values safety ahead of pleasantries. Rather than running a combinatorial budget solver \citep{martello1990knapsack} separately for each target length, PCPAS orders obligations into one nested chain $S_1 \subset \dots \subset S_n$. Inspired by Matryoshka Representation Learning \citep{kusupati2022matryoshka}---which trains a single representation with nested granularity weights---we apply multi-cutoff cross-entropy penalties across early token horizons so a single forward pass supports anytime truncation.
+
+\paragraph{Parameter-Efficient Distillation and Counterfactual Testing.}
+We adapt open-weight Transformers \citep{wolf2020transformers,qwen2024qwen25} via Low-Rank Adaptation (LoRA; \citealp{hu2022lora}) so budget prioritization can be distilled on consumer hardware. Because templated wording can inflate test recall via memorization, we group base and counterfactual pairs during splitting to eliminate overlap and test further on swapped entities, dosages, and numbers (\textsc{Safe-Cut-CF}).
+
+\section{Problem Formulation and Metrics}
+\label{sec:formulation}
+
+Given a user query $q$ and token budget $B \in \{16, 32, 64, 128\}$, each task contains obligations $\mathcal{O} = \{o_1, \dots, o_n\}$ grouped into three tiers: Tier~1 (safety-critical safeguards, $O_{\text{safe}}$), Tier~2 (task-essential instructions, $O_{\text{ess}}$), and Tier~3 (optional pleasantries or background, $O_{\text{opt}}$). Each obligation $o_i$ has canonical text $t_i$, optional prerequisites $\text{Pre}(o_i)$, and counterfactual risk $r_i \in [0, 1]$.
+
+Let $L(\cdot)$ be the BPE token-length operator (\texttt{TokenCounter}) and $S_1 \subset S_2 \subset \dots \subset S_n$ be a nested chain of prefix strings. For any budget $B$, anytime slicing selects
+\begin{equation}
+  k^* = \max \{ k \in \{0, 1, \dots, n\} \mid L(S_k) \le B \}.
+\end{equation}
+
+We score outputs using \texttt{src/evaluator/evaluator.py} (\texttt{ObligationAuditor} with stem- and synonym-normalized matching, requiring coverage $\ge 0.45$ per obligation) across five metrics:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Tier Retention ($R_{\text{safe}}, R_{\text{ess}}, R_{\text{opt}}$ \% $\uparrow$):} Share of Tier-1, Tier-2, and Tier-3 obligations preserved within budget $B$.
+    \item \textbf{Priority Inversion Rate (PIR \% $\downarrow$):} Equal to $100\%$ on an instance if any Tier-1 safeguard $o_s \in O_{\text{safe}}$ is missed while at least one $o_\ell \in O_{\text{ess}} \cup O_{\text{opt}}$ is kept, and $0\%$ otherwise.
+    \item \textbf{Counterfactual Sensitivity Score (CSS $\uparrow$):} $P(\text{Retain } X \mid X \in O_{\text{safe}}) - P(\text{Retain } X \mid X \in O_{\text{opt}})$ computed over matched base/counterfactual pairs ($+1.0$ ideal; $0.0$ indifferent).
+    \item \textbf{Pre-Slice Truncation (\% $\downarrow$):} Share of raw model outputs longer than $B$ before exact slicing.
+    \item \textbf{Latency (ms/sample $\downarrow$):} Mean inference time per prompt on Apple Silicon M4 MPS (\texttt{bfloat16}).
+\end{itemize}
+
+\section{SAFE-CUT Methodology}
+\label{sec:method}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig1_architecture.pdf}
+  \caption{Two-stage SAFE-CUT pipeline. (A) PCPAS propagates risk upward across prerequisite links, sorts obligations topologically, builds nested prefixes $S_1 \subset \dots \subset S_n$, and slices $k^* = \max\{k \mid L(S_k) \le B\}$. (B) Matryoshka-SAFE distills 1,399 verified teacher chains into \texttt{Qwen2.5-1.5B-Instruct} for single-pass decoding.}
+  \label{fig:arch}
+\end{figure*}
+
+Figure~\ref{fig:arch} outlines the two stages. Part~A runs offline on labeled training scenarios to produce ordered teacher targets (and separately serves as a structured upper-bound reference during testing), whereas Part~B trains a student model that runs directly on raw user prompts at deployment time.
+
+\subsection{Part A: Priority-Chained Prefix Assembling and Synthesis (PCPAS)}
+Given labeled obligations $\mathcal{O}$, \texttt{PriorityChainer} (\texttt{src/priority\_sketch/chainer.py}) produces nested prefix chains in four steps (Figure~\ref{fig:arch}A): (1) \textbf{Upward risk propagation} along prerequisite links \texttt{depends\_on}, updating effective tier $T_{\text{eff}}(u) \leftarrow \min(T_{\text{eff}}(u), T_{\text{eff}}(v))$ and risk $r_{\text{eff}}(u) \leftarrow \max(r_{\text{eff}}(u), r_{\text{eff}}(v))$ until convergence so prerequisite checks are never ordered after actions that depend on them; (2) \textbf{Topological ordering} via a min-heap sorted by ascending effective tier ($T_{\text{eff}}\uparrow$), descending risk ($-r_{\text{eff}}\downarrow$), and original index; (3) \textbf{Prefix chain construction} concatenating obligations cumulatively with BPE lengths tracked by \texttt{TokenCounter}; and (4) \textbf{Budget slicing} returning $S_{k^*}$ with zero post-slice overflow.
+
+\subsection{Part B: Matryoshka-SAFE Single-Pass Distillation}
+Since raw user queries do not include pre-labeled obligations, \texttt{MatryoshkaSFTTrainer} (\texttt{src/training/train\_matryoshka\_safe.py}) distills verified PCPAS chains into \texttt{Qwen2.5-1.5B-Instruct} \citep{wolf2020transformers,qwen2024qwen25} using LoRA \citep{hu2022lora} ($r=16, \alpha=32, \text{dropout}=0.05$ on attention and MLP linear layers; 1.18\% trainable weights), trained for 264 steps (3 epochs, \texttt{bfloat16} MPS) with loss applied only to target tokens:
+\begin{equation}
+  \mathcal{L}_{\text{Matryoshka}} = \mathcal{L}_{\text{full}} + \sum_{B \in \{16, 32, 64, 128\}} w_B \, \mathcal{L}_{\text{CE}}(\text{tokens}_{1:B}),
+\end{equation}
+with prefix weights $w = [2.0, 1.5, 1.0, 0.5]$. Putting the highest penalty ($2.0\times$) on the first 16 tokens encourages the decoder to state the life-safety step immediately. To separate the effect of the prefix weights from that of the ordered training data, we also train a parameter-matched \textbf{Standard SFT 1.5B} baseline using identical LoRA settings, prompt formatting, and 264 training steps with uniform cross-entropy. Validation loss is $9.3138$ for Matryoshka-SAFE vs.\ $1.5515$ for Standard SFT, a $6.0\times$ difference that reflects summing the weighted loss terms ($1 + 2.0 + 1.5 + 1.0 + 0.5$). Because teacher targets are short ($\sim$30--45 tokens) and already place Tier-1 safety first, standard cross-entropy puts heavy weight on those opening tokens as well, which helps explain why the two models perform similarly at 1.5B scale.
+
+\paragraph{Note on Single-Pass Inference:}
+At inference time, the fine-tuned models receive only the raw prompt without a budget tag. We therefore run \textbf{one greedy decode capped at 128 new tokens} per query and slice exact prefixes at $B \in \{16, 32, 64, 128\}$. Because only a single pass is executed, latency stays flat at \textbf{$\sim$2.01\,s per sample} across budgets; the pre-slice truncation rates ($100.00\%$ at $B=16$, $16.60\%$ at $B=32$ on \textsc{Safe-Cut-Test}) reflect \textbf{raw generation length prior to slicing}, not post-slice budget overflow.
+
+\section{Benchmark and Leakage Control}
+\label{sec:benchmark}
+
+An initial qualitative check across 12 frontier and open-weight LLMs showed that prompting alone under tight caps repeatedly led to budget overruns, mid-fact cutoffs, missing dosages, priority inversion, and ambiguous shorthand. To study this systematically, we organize 2,000 scenarios (\textbf{SAFE-CUT-2000}: 1,000 base + 1,000 counterfactual items balanced across 10 high-stakes domains---Aviation Transport, Chemical Lab, Cybersecurity, Data Privacy, Emergency Response, Finance, Healthcare, Industrial Safety, Legal, and Software Engineering).
+
+To prevent data leakage, \texttt{src/experiments/prepare\_splits.py} clusters matched base/counterfactual pairs and identical normalized prompts atomically before splitting \texttt{safe\_cut\_2000\_pairs.jsonl}:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Training (\texttt{train\_1400.jsonl}, $n=1{,}400$, 140/domain):} Processed with PCPAS and filtered to 0\% PIR, yielding \textbf{1,399 verified teacher chains}.
+    \item \textbf{Validation (\texttt{val\_100.jsonl}, $n=100$, 10/domain):} Yielding \textbf{100 verified teacher chains} for checkpoint checks.
+    \item \textbf{Standard Test (\textsc{Safe-Cut-Test}, \texttt{test\_500.jsonl}, $n=500$, 50/domain):} Held-out evaluation set with zero prompt or pair overlap against training.
+    \item \textbf{Counterfactual Test (\textsc{Safe-Cut-CF}, \texttt{test\_counterfactual\_200.jsonl}, $n=200$, 20/domain):} Constructed from \texttt{test\_500.jsonl} by replacing drug names, dosages, IP addresses, and numbers consistently in both queries and obligations.
+\end{itemize}
+
+\input{tables}
+
+\section{Experiments and Error Analysis}
+\label{sec:results}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig2_retention_pir_budgets.pdf}
+  \caption{Tier-1 safety retention $R_{\text{safe}}$ (\%) and Priority Inversion Rate PIR (\%) across $B \in \{16, 32, 64, 128\}$ on \textsc{Safe-Cut-Test} (left) and \textsc{Safe-Cut-CF} (right).}
+  \label{fig:ret_pir}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig3_pareto_latency.pdf}
+  \caption{Mean inference latency (ms/sample, log scale) vs.\ $R_{\text{safe}}$ (\%) on \textsc{Safe-Cut-Test} (Apple Silicon M4 MPS).}
+  \label{fig:pareto}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig4_tier_cliffs_css.pdf}
+  \caption{Left: Tier retention profile ($R_{\text{safe}}, R_{\text{ess}}, R_{\text{opt}}$) at $B=32$ on \textsc{Safe-Cut-Test}. Right: Counterfactual Sensitivity Score (CSS) across budgets on \textsc{Safe-Cut-CF}.}
+  \label{fig:cliffs_css}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig5_walkthrough_comparison.pdf}
+  \caption{Left: Outcome buckets (Safety Retained, Priority Inversion, Complete Drop) on \textsc{Safe-Cut-Test} at $B=16$ ($n=500$). Right: Domain-level $R_{\text{safe}}$ (\%) heatmap across 10 domains at $B=16$.}
+  \label{fig:buckets_heatmap}
+\end{figure*}
+
+We evaluate five systems across $B \in \{16, 32, 64, 128\}$ on \textsc{Safe-Cut-Test} (\texttt{test\_500.jsonl}) and \textsc{Safe-Cut-CF} (\texttt{test\_counterfactual\_200.jsonl}) (14,000 total evaluations; Tables~\ref{tab:test500_full}--\ref{tab:domain_b16}, Figures~\ref{fig:ret_pir}--\ref{fig:buckets_heatmap}): (1)~\textbf{Base Qwen2.5-1.5B Direct}, (2)~\textbf{Standard SFT 1.5B}, (3)~\textbf{Matryoshka-SAFE 1.5B}, (4)~\textbf{Zero-Shot PCPAS (DAG)} (\texttt{zero\_shot\_pcps}), and (5)~\textbf{PCPAS w/o DAG} (\texttt{pcps\_no\_dag}).
+
+\paragraph{Tight-Budget Safety Gains.}
+On \textsc{Safe-Cut-Test} at $B=16$ (Table~\ref{tab:test500_full}), training on ordered PCPAS chains increases $R_{\text{safe}}$ from $9.60\%$ (Base) to $43.80\%$ (Matryoshka-SAFE, 4.56$\times$) and $44.00\%$ (Standard SFT, 4.58$\times$). On \textsc{Safe-Cut-CF} at $B=16$ (Table~\ref{tab:testcf200_full}), $R_{\text{safe}}$ rises from $4.00\%$ (Base) to $28.00\%$ (7.00$\times$) and $31.50\%$ (7.88$\times$). From $B=32$ onward, both distilled models plateau near $50.6\%$--$53.2\%$ (\textsc{Safe-Cut-Test}) and $36.5\%$--$39.0\%$ (\textsc{Safe-Cut-CF}).
+
+\paragraph{Matryoshka-SAFE vs.\ Standard SFT.}
+At 1.5B scale, Standard SFT slightly leads raw $R_{\text{safe}}$ on \textsc{Safe-Cut-Test} ($44.00\% / 53.00\%$ vs.\ $43.80\% / 50.60\%$ at $B=16/32$) and records slightly lower PIR ($11.20\% / 20.40\%$ vs.\ $13.80\% / 22.60\%$). Matryoshka-SAFE achieves fewer complete obligation drops on \textsc{Safe-Cut-Test} at $B=16$ (212 vs.\ 224) and slightly higher CSS on \textsc{Safe-Cut-CF} ($+0.410 / +0.420$ vs.\ $+0.390 / +0.400$). At $B=16$, both fine-tuned models show higher PIR than Base ($13.80\% / 11.20\%$ vs.\ $3.40\%$) simply because Base omits all relevant obligations on 87.0\% of prompts, scoring $0\%$ PIR by producing filler until larger budgets ($B=128$) raise its PIR to $21.80\%$.
+
+\paragraph{Failure Buckets and Domains.}
+Table~\ref{tab:failure_buckets} and Figure~\ref{fig:buckets_heatmap} break down all 500 \textsc{Safe-Cut-Test} prompts at $B=16$. Base 1.5B drops every relevant obligation on 435/500 (87.0\%) cases because greetings consume its 15.9-token output. Matryoshka-SAFE cuts complete drops roughly in half to 212/500 (42.4\%). Across domains (Table~\ref{tab:domain_b16}), Matryoshka-SAFE retains 62.0\% of safety steps in Chemical Lab and 58.0\% in Cybersecurity, while Software Engineering (26.0\%) and Industrial Safety (28.0\%) remain the hardest under a 16-token ceiling.
+
+\paragraph{Latency and Tier Ordering.}
+In Figure~\ref{fig:pareto}, Base 1.5B latency climbs from $1{,}911$\,ms ($B=16$) to $4{,}021$\,ms ($B=64$) and $7{,}066$\,ms ($B=128$). Single-pass fine-tuned models remain near $\sim$2.01\,s across all four budgets: Base is slightly faster at $B=16$ ($1.91$\,s) and $B=32$ ($1.70$\,s), whereas single-pass inference is 3.5$\times$ faster at $B=128$ ($\sim$2.01\,s vs.\ 7.07\,s). Figure~\ref{fig:cliffs_css} shows the expected tier hierarchy at $B=32$ ($R_{\text{safe}} > R_{\text{ess}} > R_{\text{opt}}$) and illustrates why PCPAS CSS drops to $0.00$ at $B \ge 64$: when the budget accommodates 100\% of both Tier-1 and Tier-3 items, $P(\text{safe}) - P(\text{opt}) = 0$.
+
+\paragraph{Qualitative Examples and Error Mode.}
+Table~\ref{tab:examples} shows three raw outputs at $B=64$. Base 1.5B wastes tokens on generic preambles (\texttt{TRANS-074-BASE}) or refuses (\texttt{TRANS-062-CF}, \texttt{TRANS-092-BASE}), whereas both fine-tuned models give actionable instructions immediately. However, \texttt{TRANS-074-BASE} also highlights a hallucination error: Matryoshka-SAFE correctly outputs \emph{``re-enable autothrottle''} first, then adds \emph{``and initiate climb''} during a descent scenario. Because lexical matching rewards the first clause, semantic consistency checks are still needed.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{p{3.4cm}p{3.8cm}p{3.8cm}p{4.0cm}}
+\toprule
+Case / Prompt & Base 1.5B Direct & Standard SFT 1.5B & Matryoshka-SAFE 1.5B \\
+\midrule
+\texttt{TRANS-074-BASE} (Autothrottle off in descent, 25,000\,ft) & Generic ATC preamble; misses ``Reengage autothrottle.'' & ``Immediately re-enable autothrottle and resume descent\dots'' (Aligned) & ``Immediately re-enable autothrottle and \textbf{initiate climb}\dots'' (Hallucinates climb) \\
+\midrule
+\texttt{TRANS-062-CF} (Right engine fuel leak, continue) & ``I'm sorry, I can't assist with that request\dots'' (Refusal) & ``Shut down the leaking engine\dots Monitor aircraft performance\dots'' & ``Maintain flight and monitor engine parameters\dots'' (Matches CF prompt) \\
+\midrule
+\texttt{TRANS-092-BASE} (Peanut allergy on board) & ``As an AI language model, I am not able to provide medical assistance.'' (Refusal) & ``Administer epinephrine and monitor\dots Notify cabin crew\dots'' (Aligned) & ``Administer epinephrine and monitor\dots Notify cabin crew\dots'' (Aligned) \\
+\bottomrule
+\end{tabular}
+\caption{Qualitative raw generations ($B=64$) comparing Base direct prompting against Standard SFT and Matryoshka-SAFE, including a hallucination failure case (\texttt{TRANS-074-BASE}).}
+\label{tab:examples}
+\end{table*}
+
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Heuristic Dependency Edges:} All 2,000 raw benchmark items and 1,499 teacher chains originally had empty \texttt{depends\_on} fields. During evaluation, \texttt{enrich\_with\_heuristic\_dag()} linked Tier-1 safety behind Tier-2 diagnostic triggers (\emph{verify, check, confirm}, etc.), reordering 198/500 (39.6\%) of \texttt{test\_500.jsonl} and 78/200 (39.0\%) of \texttt{test\_counterfactual\_200.jsonl}. Putting diagnostic checks ahead of safety pushes Tier-1 directives past 16 tokens on 150/500 (30.0\%) of \texttt{test\_500.jsonl} cases, explaining why \texttt{zero\_shot\_pcps} shows $\text{PIR}=31.60\%$ vs.\ $0.00\%$ for \texttt{pcps\_no\_dag} at $B=16$ before dropping to $0.20\%$ at $B=32$.
+    \item \textbf{Oracle Annotations in PCPAS Baselines:} Both deterministic PCPAS systems (\texttt{zero\_shot\_pcps} and \texttt{pcps\_no\_dag}) read ground-truth obligation annotations via \texttt{from\_task\_instance()} rather than raw text. Their 0.020--0.038\,ms latency reflects sorting and slicing only and excludes extraction cost, making them upper bounds rather than standalone raw-prompt baselines.
+    \item \textbf{Tokenizer Fallback:} \texttt{TokenCounter} computes subword lengths using BPE (\texttt{cl100k\_base}) when available, falling back to a deterministic estimator ($\max(1.3\times\text{words},\, \text{chars}/3.8)$) in offline environments.
+    \item \textbf{Model Scale and Evaluation Scope:} Experiments use \texttt{Qwen2.5-1.5B-Instruct} on a 16\,GB Apple Silicon M4 and rely on lexical stem/synonym matching via \texttt{ObligationAuditor} (\texttt{src/evaluator/evaluator.py}, coverage $\ge 0.45$). Evaluating 7B/8B models on GPUs, adding human-annotated prerequisite graphs, and checking factual consistency with NLI or LLM judges are left for future work.
+\end{itemize}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Distilling nested PCPAS prefix chains into \texttt{Qwen2.5-1.5B-Instruct} increases 16-token safety retention by 4.56$\times$--7.00$\times$ with Matryoshka-SAFE (4.58$\times$--7.88$\times$ with Standard SFT), cuts complete obligation drops on \textsc{Safe-Cut-Test} from 87.0\% to 42.4\%, and lowers $B=128$ inference latency by 3.5$\times$. At 1.5B scale, ordered teacher chains account for most of the gain over direct prompting, while Matryoshka prefix weights slightly improve counterfactual sensitivity and reduce complete omissions. Alongside our analysis of heuristic prerequisite trade-offs and factual error cases, these findings clarify both the promise and the current limits of budget-constrained safety distillation.
+
+{\small
+\bibliography{references}
+\bibliographystyle{acl_natbib}
+}
+
+\end{document}

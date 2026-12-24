@@ -11,17 +11,27 @@ checkpoints/
 *.bin
 
 # Unverified or legacy results
-results/
+results/*
+!results/safecut_v2_metrics.json
+!results/safecut_v2_evaluations.jsonl
 
 # Archives and legacy assets
 *.zip
-paper/
+!safecut_v2_overleaf_camera_ready.zip
+paper/*
+!paper/main.tex
+!paper/main_arr_review.tex
+!paper/tables.tex
+!paper/references.bib
+!paper/acl.sty
+!paper/paper_acl.html
 poster*.html
 SAFE-CUT_Poster*.pdf*
 *.bak.jsonl
 data/training/
 data/benchmark/safe_cut_50_pairs.jsonl
-figures/
+figures/*
+!figures/paper/
 src/data_generator.py
 src/models/mock_client.py
 src/experiments/generate_paper_artifacts.py
